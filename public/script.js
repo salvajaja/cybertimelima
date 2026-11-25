@@ -146,6 +146,26 @@ const sinResultados =
         "sinResultados"
     );
 
+const sinResultadosTitulo =
+    document.getElementById(
+        "sinResultadosTitulo"
+    );
+
+const sinResultadosMensaje =
+    document.getElementById(
+        "sinResultadosMensaje"
+    );
+
+const limpiarFiltrosButton =
+    document.getElementById(
+        "limpiarFiltrosButton"
+    );
+
+const whatsappEmptyButton =
+    document.getElementById(
+        "whatsappEmptyButton"
+    );
+
 
 const buscar =
     document.getElementById(
@@ -455,6 +475,16 @@ function configurarEventos() {
         ordenar.addEventListener(
             "change",
             () => cargarRelojes()
+        );
+
+    }
+
+
+    if (limpiarFiltrosButton) {
+
+        limpiarFiltrosButton.addEventListener(
+            "click",
+            limpiarFiltrosCatalogo
         );
 
     }
@@ -1071,6 +1101,8 @@ async function cargarRelojes() {
     appState.loadingRelojes =
         true;
 
+    mostrarCargaRelojes();
+
 
     try {
 
@@ -1214,6 +1246,15 @@ async function cargarRelojes() {
                 </div>
             `;
 
+            relojesContainer.setAttribute(
+                "aria-busy",
+                "false"
+            );
+
+        }
+
+        if (sinResultados) {
+            sinResultados.classList.add("hidden");
         }
 
 
@@ -1223,6 +1264,70 @@ async function cargarRelojes() {
             false;
 
     }
+
+}
+
+
+function mostrarCargaRelojes() {
+
+    if (sinResultados) {
+        sinResultados.classList.add("hidden");
+    }
+
+    if (!relojesContainer) {
+        return;
+    }
+
+    relojesContainer.setAttribute(
+        "aria-busy",
+        "true"
+    );
+
+    relojesContainer.innerHTML = `
+        ${Array.from({ length: 3 }, () => `
+            <div class="reloj-skeleton" aria-hidden="true">
+                <div class="skeleton-image"></div>
+                <div class="skeleton-info">
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                    <span></span>
+                </div>
+            </div>
+        `).join("")}
+    `;
+
+}
+
+
+function limpiarFiltrosCatalogo() {
+
+    clearTimeout(appState.searchTimer);
+
+    if (buscar) {
+        buscar.value = "";
+    }
+
+    if (filtroMarca) {
+        filtroMarca.value = "";
+    }
+
+    if (filtroCategoria) {
+        filtroCategoria.value = "";
+    }
+
+    if (ordenar) {
+        ordenar.value = "";
+    }
+
+    const categoriasDropdown =
+        document.getElementById("categoriasDropdown");
+
+    if (categoriasDropdown) {
+        categoriasDropdown.removeAttribute("open");
+    }
+
+    cargarRelojes();
 
 }
 
@@ -1386,6 +1491,10 @@ function renderizarRelojes() {
         return;
     }
 
+    relojesContainer.setAttribute(
+        "aria-busy",
+        "false"
+    );
 
     relojesContainer.innerHTML =
         "";
@@ -1397,6 +1506,41 @@ function renderizarRelojes() {
     ) {
 
         if (sinResultados) {
+
+            const hayFiltros =
+                Boolean(
+                    (buscar && buscar.value.trim()) ||
+                    (filtroMarca && filtroMarca.value) ||
+                    (filtroCategoria && filtroCategoria.value)
+                );
+
+            if (sinResultadosTitulo) {
+                sinResultadosTitulo.textContent =
+                    hayFiltros
+                        ? "No encontramos coincidencias"
+                        : "Estamos preparando la colección";
+            }
+
+            if (sinResultadosMensaje) {
+                sinResultadosMensaje.textContent =
+                    hayFiltros
+                        ? "Prueba con otros términos o elimina alguno de los filtros."
+                        : "Pronto podrás descubrir nuevos modelos. Si buscas uno en particular, escríbenos.";
+            }
+
+            if (limpiarFiltrosButton) {
+                limpiarFiltrosButton.classList.toggle(
+                    "hidden",
+                    !hayFiltros
+                );
+            }
+
+            if (whatsappEmptyButton) {
+                whatsappEmptyButton.classList.toggle(
+                    "hidden",
+                    hayFiltros
+                );
+            }
 
             sinResultados.classList.remove(
                 "hidden"
@@ -1423,7 +1567,7 @@ function renderizarRelojes() {
 
 
     appState.relojes.forEach(
-        reloj => {
+        (reloj, index) => {
 
             const card =
                 document.createElement(
@@ -1433,6 +1577,9 @@ function renderizarRelojes() {
 
             card.className =
                 "reloj-card";
+
+            card.style.animationDelay =
+                `${Math.min(index * 60, 240)}ms`;
 
 
             const imagen =
@@ -1656,6 +1803,20 @@ async function mostrarDetalle(id) {
                         </p>
 
                     </div>
+
+                    <a
+                        class="btn btn-whatsapp reloj-whatsapp"
+                        href="${escapeHTML(
+                            crearEnlaceWhatsApp(
+                                `Hola, me interesa el reloj ${reloj.marca} ${reloj.nombre}. ¿Podrían darme más información?`
+                            )
+                        )}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Consultar por WhatsApp sobre ${escapeHTML(reloj.nombre)}"
+                    >
+                        Consultar por WhatsApp
+                    </a>
 
                 </div>
 
@@ -2637,16 +2798,25 @@ async function eliminarReloj(id) {
 
 function configurarWhatsApp() {
 
-    if (!whatsappButton) {
-        return;
-    }
-
-
-    whatsappButton.href =
-        `https://wa.me/${WHATSAPP_NUMBER}?text=` +
-        encodeURIComponent(
+    const enlaceGeneral =
+        crearEnlaceWhatsApp(
             "Hola, quisiera obtener información sobre los relojes de CyberTimeLima."
         );
+
+    if (whatsappButton) {
+        whatsappButton.href = enlaceGeneral;
+    }
+
+    if (whatsappEmptyButton) {
+        whatsappEmptyButton.href = enlaceGeneral;
+    }
+
+}
+
+
+function crearEnlaceWhatsApp(mensaje) {
+
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(mensaje)}`;
 
 }
 

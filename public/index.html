@@ -299,6 +299,7 @@
                 <div
                     id="relojesContainer"
                     class="relojes-grid"
+                    aria-busy="false"
                 ></div>
 
 
@@ -309,8 +310,28 @@
                 <div
                     id="sinResultados"
                     class="sin-resultados hidden"
+                    role="status"
+                    aria-live="polite"
                 >
-                    No se encontraron relojes.
+                    <span class="empty-state-icon" aria-hidden="true">⌚</span>
+                    <h3 id="sinResultadosTitulo"></h3>
+                    <p id="sinResultadosMensaje"></p>
+                    <button
+                        id="limpiarFiltrosButton"
+                        class="btn btn-outline"
+                        type="button"
+                    >
+                        Limpiar búsqueda y filtros
+                    </button>
+                    <a
+                        id="whatsappEmptyButton"
+                        class="btn btn-whatsapp"
+                        href="#"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                    >
+                        Consultar por WhatsApp
+                    </a>
                 </div>
 
             </div>

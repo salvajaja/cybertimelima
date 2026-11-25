@@ -1,0 +1,12 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug CyberTimeLima en Render",
+            "type": "pwa-chrome",
+            "request": "launch",
+            "url": "https://cybertimelima.onrender.com/",
+            "webRoot": "${workspaceFolder}\\public"
+        }
+    ]
+}

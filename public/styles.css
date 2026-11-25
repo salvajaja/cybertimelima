@@ -413,12 +413,14 @@ select:focus {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     transition:
-        transform 0.15s ease,
-        border-color 0.15s ease,
-        background-color 0.15s ease;
+        transform 0.2s ease,
+        border-color 0.2s ease,
+        background-color 0.2s ease;
+    animation: card-enter 0.38s ease both;
 }
 
-.reloj-card:hover {
+.reloj-card:hover,
+.reloj-card:focus-within {
     transform: translateY(-3px);
     border-color: rgba(216, 168, 78, 0.5);
     background: var(--card-hover);
@@ -443,6 +445,12 @@ select:focus {
     height: 100%;
     object-fit: cover;
     display: block;
+    transition: transform 0.45s ease;
+}
+
+.reloj-card:hover .reloj-imagen img,
+.reloj-card:focus-within .reloj-imagen img {
+    transform: scale(1.045);
 }
 
 .reloj-placeholder {
@@ -509,15 +517,148 @@ select:focus {
     margin-top: 15px;
 }
 
+.btn-whatsapp {
+    background: #168a55;
+    color: #fff;
+    transition:
+        transform 0.15s ease,
+        background-color 0.15s ease;
+}
+
+.btn-whatsapp:hover {
+    background: #1ca766;
+}
+
+.reloj-whatsapp {
+    width: 100%;
+    min-height: 46px;
+    margin-top: 14px;
+    text-align: center;
+}
+
 /* =========================================================
    SIN RESULTADOS
 ========================================================= */
 
 .sin-resultados {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    max-width: 520px;
+    margin: 20px auto 0;
+    padding: 44px 24px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
     text-align: center;
-    padding: 80px 20px;
     color: var(--text-secondary);
     font-size: 16px;
+    animation: empty-state-enter 0.3s ease both;
+}
+
+.sin-resultados h3 {
+    color: var(--text);
+    font-size: 21px;
+}
+
+.sin-resultados p {
+    max-width: 390px;
+}
+
+.empty-state-icon {
+    display: grid;
+    width: 58px;
+    height: 58px;
+    place-items: center;
+    border: 1px solid rgba(216, 168, 78, 0.3);
+    border-radius: 50%;
+    background: rgba(216, 168, 78, 0.08);
+    color: var(--accent);
+    font-size: 27px;
+}
+
+.sin-resultados .btn {
+    margin-top: 8px;
+}
+
+.reloj-skeleton {
+    overflow: hidden;
+    min-height: 410px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.skeleton-image,
+.skeleton-info span {
+    background: linear-gradient(
+        90deg,
+        #20262d 25%,
+        #2a3139 50%,
+        #20262d 75%
+    );
+    background-size: 200% 100%;
+    animation: skeleton-shimmer 1.35s ease-in-out infinite;
+}
+
+.skeleton-image {
+    height: 260px;
+}
+
+.skeleton-info {
+    display: grid;
+    gap: 12px;
+    padding: 22px;
+}
+
+.skeleton-info span {
+    height: 14px;
+    border-radius: 8px;
+}
+
+.skeleton-info span:nth-child(2) {
+    width: 72%;
+    height: 22px;
+}
+
+.skeleton-info span:nth-child(3) {
+    width: 48%;
+}
+
+.skeleton-info span:nth-child(4) {
+    width: 100%;
+    height: 42px;
+    margin-top: 8px;
+}
+
+@keyframes card-enter {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes empty-state-enter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes skeleton-shimmer {
+    to {
+        background-position: -200% 0;
+    }
 }
 
 /* =========================================================
@@ -1028,6 +1169,34 @@ select:focus {
 
     .relojes-grid {
         grid-template-columns: 1fr;
+    }
+
+    .reloj-imagen {
+        height: clamp(200px, 58vw, 250px);
+    }
+
+    .reloj-info {
+        padding: 18px;
+    }
+
+    .reloj-bottom {
+        flex-wrap: wrap;
+    }
+
+    .reloj-bottom .btn {
+        min-height: 44px;
+    }
+
+    .reloj-whatsapp {
+        min-height: 48px;
+    }
+
+    .sin-resultados {
+        padding: 34px 18px;
+    }
+
+    .sin-resultados .btn {
+        width: 100%;
     }
 
     .about h2,
