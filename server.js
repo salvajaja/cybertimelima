@@ -6,12 +6,23 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const cookieParser = require("cookie-parser");
 const multer = require("multer");
+const helmet = require("helmet");
+const compression = require("compression");
+const rateLimit = require("express-rate-limit");
 const pool = require("./db");
 
 const app = express();
 
 const PORT = process.env.PORT || 10000;
 const JWT_SECRET = process.env.JWT_SECRET;
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+// =========================================================
+// CONFIGURACIÓN BASE Y PROXY (RENDER)
+// =========================================================
+
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
 
 // =========================================================
 // CATEGORÍAS
@@ -37,7 +48,6 @@ const upload = multer({
     },
 
     fileFilter: (req, file, cb) => {
-
         const tiposPermitidos = [
             "image/png",
             "image/jpeg",
@@ -57,7 +67,54 @@ const upload = multer({
 });
 
 // =========================================================
-// MIDDLEWARE
+// SEGURIDAD Y RENDIMIENTO
+// =========================================================
+
+app.use(
+    helmet({
+        hsts: IS_PRODUCTION,
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'self'"],
+                scriptSrc: ["'self'"],
+                scriptSrcAttr: ["'none'"],
+                styleSrc: [
+                    "'self'",
+                    "'unsafe-inline'",
+                    "https://fonts.googleapis.com"
+                ],
+                fontSrc: [
+                    "'self'",
+                    "https://fonts.gstatic.com",
+                    "data:"
+                ],
+                imgSrc: ["'self'", "data:", "blob:"],
+                connectSrc: ["'self'"],
+                objectSrc: ["'none'"],
+                baseUri: ["'self'"],
+                frameAncestors: ["'none'"],
+                formAction: ["'self'"],
+                upgradeInsecureRequests: IS_PRODUCTION ? [] : null
+            }
+        },
+        crossOriginResourcePolicy: { policy: "same-origin" }
+    })
+);
+
+app.use(compression());
+
+const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 10,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        error: "Demasiados intentos de inicio de sesión. Intenta nuevamente en 15 minutos."
+    }
+});
+
+// =========================================================
+// MIDDLEWARE DE PARSEO Y ARCHIVOS ESTÁTICOS
 // =========================================================
 
 app.use(
@@ -76,16 +133,108 @@ app.use(cookieParser());
 
 app.use(
     express.static(
-        path.join(__dirname, "public")
+        path.join(__dirname, "public"),
+        {
+            etag: true,
+            maxAge: IS_PRODUCTION ? "1h" : 0,
+            setHeaders: (res, filePath) => {
+                if (filePath.endsWith(".html")) {
+                    res.setHeader("Cache-Control", "no-cache");
+                }
+            }
+        }
     )
 );
+
+// =========================================================
+// HELPERS DE VALIDACIÓN Y FORMATO
+// =========================================================
+
+function parseIdPositivo(valor) {
+    const numero = Number(valor);
+    return Number.isInteger(numero) && numero > 0 ? numero : null;
+}
+
+function categoriaValida(categoria) {
+    if (!categoria || typeof categoria !== "string") {
+        return false;
+    }
+
+    return CATEGORIAS.some(
+        item => item.toLowerCase() === categoria.trim().toLowerCase()
+    );
+}
+
+function validarDatosReloj(body) {
+    const {
+        nombre,
+        marca,
+        categoria,
+        precio,
+        descripcion,
+        stock
+    } = body || {};
+
+    if (!nombre || !nombre.trim()) {
+        return { error: "El nombre del reloj es obligatorio." };
+    }
+
+    if (!marca || !marca.trim()) {
+        return { error: "La marca es obligatoria." };
+    }
+
+    if (!categoria || !categoria.trim()) {
+        return { error: "Debes seleccionar una categoría." };
+    }
+
+    if (!categoriaValida(categoria)) {
+        return { error: "La categoría seleccionada no es válida." };
+    }
+
+    const precioNumero = Number(precio);
+    if (!Number.isFinite(precioNumero) || precioNumero < 0) {
+        return { error: "El precio no es válido." };
+    }
+
+    const stockNumero = Number(stock || 0);
+    if (!Number.isInteger(stockNumero) || stockNumero < 0) {
+        return { error: "El stock no es válido." };
+    }
+
+    return {
+        datos: {
+            nombre: nombre.trim(),
+            marca: marca.trim(),
+            categoria: categoria.trim(),
+            precio: precioNumero,
+            descripcion: descripcion ? descripcion.trim() : "",
+            stock: stockNumero
+        }
+    };
+}
+
+function formatearRelojRespuesta(reloj) {
+    const salida = { ...reloj };
+
+    if (salida.imagen_mime) {
+        const version = salida.actualizado_en
+            ? new Date(salida.actualizado_en).getTime()
+            : Date.now();
+
+        salida.imagen = `/api/relojes/${salida.id}/imagen?v=${
+            Number.isFinite(version) ? version : 1
+        }`;
+    }
+
+    delete salida.imagen_mime;
+    return salida;
+}
 
 // =========================================================
 // AUTENTICACIÓN
 // =========================================================
 
 function crearToken(usuario) {
-
     return jwt.sign(
         {
             id: usuario.id,
@@ -100,63 +249,32 @@ function crearToken(usuario) {
     );
 }
 
-// =========================================================
-// MIDDLEWARE AUTENTICAR
-// =========================================================
-
 function autenticar(req, res, next) {
-
     try {
-
-        const token =
-            req.cookies.token;
+        const token = req.cookies.token;
 
         if (!token) {
-
             return res.status(401).json({
-                error:
-                    "No has iniciado sesión."
+                error: "No has iniciado sesión."
             });
         }
 
-        const datos =
-            jwt.verify(
-                token,
-                JWT_SECRET
-            );
-
+        const datos = jwt.verify(token, JWT_SECRET);
         req.usuario = datos;
-
         next();
-
     } catch (error) {
-
-        console.error(
-            "❌ Error verificando token:",
-            error.message
-        );
+        console.error("❌ Error verificando token:", error.message);
 
         return res.status(401).json({
-            error:
-                "Sesión inválida o expirada."
+            error: "Sesión inválida o expirada."
         });
     }
 }
 
-// =========================================================
-// SOLO ADMIN
-// =========================================================
-
 function soloAdmin(req, res, next) {
-
-    if (
-        !req.usuario ||
-        req.usuario.rol !== "admin"
-    ) {
-
+    if (!req.usuario || req.usuario.rol !== "admin") {
         return res.status(403).json({
-            error:
-                "Solo el administrador puede realizar esta acción."
+            error: "Solo el administrador puede realizar esta acción."
         });
     }
 
@@ -164,336 +282,357 @@ function soloAdmin(req, res, next) {
 }
 
 // =========================================================
-// LOGIN
+// HEALTH CHECK
 // =========================================================
 
-app.post(
-    "/api/login",
-    async (req, res) => {
+app.get("/api/health", async (req, res) => {
+    try {
+        await pool.query("SELECT 1");
+        return res.json({ ok: true, status: "healthy" });
+    } catch (error) {
+        console.error("❌ Error en /api/health:", error.message);
+        return res.status(503).json({ ok: false, status: "unhealthy" });
+    }
+});
 
-        try {
+// =========================================================
+// LOGIN / LOGOUT / SESIÓN
+// =========================================================
 
-            const {
-                email,
-                password
-            } = req.body;
+app.post("/api/login", loginLimiter, async (req, res) => {
+    try {
+        const { email, password } = req.body || {};
 
-            if (!email || !password) {
-
-                return res.status(400).json({
-                    error:
-                        "Ingresa correo y contraseña."
-                });
-            }
-
-            const resultado =
-                await pool.query(
-                    `
-                    SELECT
-                        id,
-                        nombre,
-                        email,
-                        password,
-                        rol
-                    FROM usuarios
-                    WHERE LOWER(email) = LOWER($1)
-                    LIMIT 1
-                    `,
-                    [
-                        email.trim()
-                    ]
-                );
-
-            if (
-                resultado.rows.length === 0
-            ) {
-
-                return res.status(401).json({
-                    error:
-                        "Correo o contraseña incorrectos."
-                });
-            }
-
-            const usuario =
-                resultado.rows[0];
-
-            const passwordCorrecta =
-                await bcrypt.compare(
-                    password,
-                    usuario.password
-                );
-
-            if (!passwordCorrecta) {
-
-                return res.status(401).json({
-                    error:
-                        "Correo o contraseña incorrectos."
-                });
-            }
-
-            if (
-                usuario.rol !== "admin"
-            ) {
-
-                return res.status(403).json({
-                    error:
-                        "Este usuario no tiene permisos de administrador."
-                });
-            }
-
-            const token =
-                crearToken(usuario);
-
-            res.cookie(
-                "token",
-                token,
-                {
-                    httpOnly: true,
-                    sameSite: "lax",
-                    secure:
-                        process.env.NODE_ENV ===
-                        "production",
-                    maxAge:
-                        7 *
-                        24 *
-                        60 *
-                        60 *
-                        1000
-                }
-            );
-
-            return res.json({
-                ok: true,
-
-                usuario: {
-                    id: usuario.id,
-                    nombre: usuario.nombre,
-                    email: usuario.email,
-                    rol: usuario.rol
-                }
-            });
-
-        } catch (error) {
-
-            console.error(
-                "❌ ERROR EN LOGIN"
-            );
-
-            console.error(
-                "Mensaje:",
-                error.message
-            );
-
-            console.error(
-                "Código:",
-                error.code
-            );
-
-            console.error(
-                "Stack:",
-                error.stack
-            );
-
-            return res.status(500).json({
-                error:
-                    "Error interno del servidor."
+        if (!email || !password) {
+            return res.status(400).json({
+                error: "Ingresa correo y contraseña."
             });
         }
-    }
-);
 
-// =========================================================
-// LOGOUT
-// =========================================================
-
-app.post(
-    "/api/logout",
-    (req, res) => {
-
-        res.clearCookie(
-            "token"
+        const resultado = await pool.query(
+            `
+            SELECT
+                id,
+                nombre,
+                email,
+                password,
+                rol
+            FROM usuarios
+            WHERE LOWER(email) = LOWER($1)
+            LIMIT 1
+            `,
+            [String(email).trim()]
         );
 
+        if (resultado.rows.length === 0) {
+            return res.status(401).json({
+                error: "Correo o contraseña incorrectos."
+            });
+        }
+
+        const usuario = resultado.rows[0];
+
+        const passwordCorrecta = await bcrypt.compare(
+            String(password),
+            usuario.password
+        );
+
+        if (!passwordCorrecta) {
+            return res.status(401).json({
+                error: "Correo o contraseña incorrectos."
+            });
+        }
+
+        if (usuario.rol !== "admin") {
+            return res.status(403).json({
+                error: "Este usuario no tiene permisos de administrador."
+            });
+        }
+
+        const token = crearToken(usuario);
+
+        res.cookie("token", token, {
+            httpOnly: true,
+            sameSite: "lax",
+            secure: IS_PRODUCTION,
+            maxAge: 7 * 24 * 60 * 60 * 1000
+        });
+
         return res.json({
-            ok: true
+            ok: true,
+            usuario: {
+                id: usuario.id,
+                nombre: usuario.nombre,
+                email: usuario.email,
+                rol: usuario.rol
+            }
+        });
+    } catch (error) {
+        console.error("❌ ERROR EN LOGIN:", error.message);
+
+        return res.status(500).json({
+            error: "Error interno del servidor."
         });
     }
-);
+});
 
-// =========================================================
-// COMPROBAR SESIÓN
-// =========================================================
+app.post("/api/logout", (req, res) => {
+    res.clearCookie("token", {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: IS_PRODUCTION
+    });
 
-app.get(
-    "/api/me",
-    autenticar,
-    (req, res) => {
+    return res.json({ ok: true });
+});
 
-        return res.json({
-            usuario:
-                req.usuario
-        });
-    }
-);
+app.get("/api/me", autenticar, (req, res) => {
+    return res.json({
+        usuario: req.usuario
+    });
+});
 
 // =========================================================
 // CATEGORÍAS
 // =========================================================
 
-app.get(
-    "/api/categorias",
-    (req, res) => {
-
-        return res.json(
-            CATEGORIAS.map(
-                (nombre, index) => ({
-                    id: index + 1,
-                    nombre
-                })
-            )
-        );
-    }
-);
-
-// =========================================================
-// VALIDAR CATEGORÍA
-// =========================================================
-
-function categoriaValida(
-    categoria
-) {
-
-    if (
-        !categoria ||
-        typeof categoria !== "string"
-    ) {
-
-        return false;
-    }
-
-    return CATEGORIAS.some(
-        item =>
-            item.toLowerCase() ===
-            categoria
-                .trim()
-                .toLowerCase()
+app.get("/api/categorias", (req, res) => {
+    return res.json(
+        CATEGORIAS.map((nombre, index) => ({
+            id: index + 1,
+            nombre
+        }))
     );
-}
+});
 
 // =========================================================
 // GET TODOS LOS RELOJES
 // =========================================================
 
-app.get(
+app.get("/api/relojes", async (req, res) => {
+    try {
+        const {
+            buscar = "",
+            marca = "",
+            categoria = "",
+            ordenar = ""
+        } = req.query;
+
+        const condiciones = [];
+        const valores = [];
+        let numeroParametro = 1;
+
+        if (buscar && buscar.trim()) {
+            condiciones.push(`
+                (
+                    LOWER(nombre) LIKE LOWER($${numeroParametro})
+                    OR LOWER(marca) LIKE LOWER($${numeroParametro})
+                    OR LOWER(descripcion) LIKE LOWER($${numeroParametro})
+                )
+            `);
+            valores.push(`%${buscar.trim()}%`);
+            numeroParametro++;
+        }
+
+        if (marca && marca.trim()) {
+            condiciones.push(`LOWER(marca) = LOWER($${numeroParametro})`);
+            valores.push(marca.trim());
+            numeroParametro++;
+        }
+
+        if (categoria && categoria.trim()) {
+            condiciones.push(`LOWER(categoria) = LOWER($${numeroParametro})`);
+            valores.push(categoria.trim());
+            numeroParametro++;
+        }
+
+        let query = `
+            SELECT
+                id,
+                nombre,
+                marca,
+                categoria,
+                precio,
+                descripcion,
+                stock,
+                imagen,
+                imagen_mime,
+                creado_en,
+                actualizado_en
+            FROM relojes
+        `;
+
+        if (condiciones.length > 0) {
+            query += ` WHERE ${condiciones.join(" AND ")}`;
+        }
+
+        const ordenSql = {
+            "precio-asc": "ORDER BY precio ASC",
+            "precio-desc": "ORDER BY precio DESC",
+            "nombre": "ORDER BY nombre ASC",
+            "recientes": "ORDER BY creado_en DESC"
+        };
+
+        query += ` ${ordenSql[ordenar] || "ORDER BY id DESC"}`;
+
+        const resultado = await pool.query(query, valores);
+        const relojes = resultado.rows.map(formatearRelojRespuesta);
+
+        return res.json(relojes);
+    } catch (error) {
+        console.error("❌ ERROR EN GET /api/relojes:", error.message);
+
+        return res.status(500).json({
+            error: "No se pudieron obtener los relojes."
+        });
+    }
+});
+
+// =========================================================
+// GET UN RELOJ
+// =========================================================
+
+app.get("/api/relojes/:id", async (req, res) => {
+    try {
+        const id = parseIdPositivo(req.params.id);
+
+        if (!id) {
+            return res.status(400).json({
+                error: "ID de reloj no válido."
+            });
+        }
+
+        const resultado = await pool.query(
+            `
+            SELECT
+                id,
+                nombre,
+                marca,
+                categoria,
+                precio,
+                descripcion,
+                stock,
+                imagen,
+                imagen_mime,
+                creado_en,
+                actualizado_en
+            FROM relojes
+            WHERE id = $1
+            `,
+            [id]
+        );
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).json({
+                error: "Reloj no encontrado."
+            });
+        }
+
+        return res.json(formatearRelojRespuesta(resultado.rows[0]));
+    } catch (error) {
+        console.error("❌ ERROR GET RELOJ:", error.message);
+
+        return res.status(500).json({
+            error: "Error interno del servidor."
+        });
+    }
+});
+
+// =========================================================
+// IMAGEN DE RELOJ
+// =========================================================
+
+app.get("/api/relojes/:id/imagen", async (req, res) => {
+    try {
+        const id = parseIdPositivo(req.params.id);
+
+        if (!id) {
+            return res.status(400).send("ID de reloj no válido.");
+        }
+
+        const resultado = await pool.query(
+            `
+            SELECT
+                imagen_data,
+                imagen_mime
+            FROM relojes
+            WHERE id = $1
+            `,
+            [id]
+        );
+
+        if (resultado.rows.length === 0) {
+            return res.status(404).send("Imagen no encontrada.");
+        }
+
+        const reloj = resultado.rows[0];
+
+        if (!reloj.imagen_data) {
+            return res.status(404).send("Este reloj no tiene imagen.");
+        }
+
+        res.setHeader(
+            "Content-Type",
+            reloj.imagen_mime || "image/jpeg"
+        );
+
+        res.setHeader(
+            "Cache-Control",
+            "public, max-age=86400"
+        );
+
+        return res.send(reloj.imagen_data);
+    } catch (error) {
+        console.error("❌ ERROR OBTENIENDO IMAGEN:", error.message);
+        return res.status(500).send("No se pudo cargar la imagen.");
+    }
+});
+
+// =========================================================
+// AGREGAR RELOJ
+// =========================================================
+
+app.post(
     "/api/relojes",
+    autenticar,
+    soloAdmin,
+    upload.single("imagen"),
     async (req, res) => {
-
         try {
+            const validacion = validarDatosReloj(req.body);
 
-            console.log(
-                "📥 GET /api/relojes"
-            );
+            if (validacion.error) {
+                return res.status(400).json({ error: validacion.error });
+            }
 
             const {
-                buscar = "",
-                marca = "",
-                categoria = "",
-                ordenar = ""
-            } = req.query;
+                nombre,
+                marca,
+                categoria,
+                precio,
+                descripcion,
+                stock
+            } = validacion.datos;
 
-            let condiciones = [];
-            let valores = [];
-            let numeroParametro = 1;
+            const imagenData = req.file ? req.file.buffer : null;
+            const imagenMime = req.file ? req.file.mimetype : null;
 
-            // -----------------------------------------
-            // BUSCAR
-            // -----------------------------------------
-
-            if (
-                buscar &&
-                buscar.trim()
-            ) {
-
-                condiciones.push(
-                    `
-                    (
-                        LOWER(nombre)
-                        LIKE LOWER($${numeroParametro})
-
-                        OR
-
-                        LOWER(marca)
-                        LIKE LOWER($${numeroParametro})
-
-                        OR
-
-                        LOWER(descripcion)
-                        LIKE LOWER($${numeroParametro})
-                    )
-                    `
-                );
-
-                valores.push(
-                    `%${buscar.trim()}%`
-                );
-
-                numeroParametro++;
-            }
-
-            // -----------------------------------------
-            // MARCA
-            // -----------------------------------------
-
-            if (
-                marca &&
-                marca.trim()
-            ) {
-
-                condiciones.push(
-                    `
-                    LOWER(marca)
-                    =
-                    LOWER($${numeroParametro})
-                    `
-                );
-
-                valores.push(
-                    marca.trim()
-                );
-
-                numeroParametro++;
-            }
-
-            // -----------------------------------------
-            // CATEGORÍA
-            // -----------------------------------------
-
-            if (
-                categoria &&
-                categoria.trim()
-            ) {
-
-                condiciones.push(
-                    `
-                    LOWER(categoria)
-                    =
-                    LOWER($${numeroParametro})
-                    `
-                );
-
-                valores.push(
-                    categoria.trim()
-                );
-
-                numeroParametro++;
-            }
-
-            // -----------------------------------------
-            // CONSULTA BASE
-            // -----------------------------------------
-
-            let query = `
-                SELECT
+            const resultado = await pool.query(
+                `
+                INSERT INTO relojes
+                (
+                    nombre,
+                    marca,
+                    categoria,
+                    precio,
+                    descripcion,
+                    stock,
+                    imagen,
+                    imagen_data,
+                    imagen_mime
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8)
+                RETURNING
                     id,
                     nombre,
                     marca,
@@ -505,679 +644,31 @@ app.get(
                     imagen_mime,
                     creado_en,
                     actualizado_en
-                FROM relojes
-            `;
-
-            // -----------------------------------------
-            // WHERE
-            // -----------------------------------------
-
-            if (
-                condiciones.length > 0
-            ) {
-
-                query += `
-                    WHERE
-                    ${condiciones.join(
-                        " AND "
-                    )}
-                `;
-            }
-
-            // -----------------------------------------
-            // ORDENAR
-            // -----------------------------------------
-
-            if (
-                ordenar ===
-                "precio-asc"
-            ) {
-
-                query += `
-                    ORDER BY precio ASC
-                `;
-
-            } else if (
-                ordenar ===
-                "precio-desc"
-            ) {
-
-                query += `
-                    ORDER BY precio DESC
-                `;
-
-            } else if (
-                ordenar === "nombre"
-            ) {
-
-                query += `
-                    ORDER BY nombre ASC
-                `;
-
-            } else if (
-                ordenar === "recientes"
-            ) {
-
-                query += `
-                    ORDER BY creado_en DESC
-                `;
-
-            } else {
-
-                query += `
-                    ORDER BY id DESC
-                `;
-            }
-
-            console.log(
-                "🔎 Consulta:",
-                query
-            );
-
-            const resultado =
-                await pool.query(
-                    query,
-                    valores
-                );
-
-            const relojes =
-                resultado.rows.map(
-                    reloj => {
-
-                        const nuevoReloj = {
-                            ...reloj
-                        };
-
-                        if (
-                            reloj.imagen_mime
-                        ) {
-
-                            nuevoReloj.imagen =
-                                `/api/relojes/${reloj.id}/imagen`;
-                        }
-
-                        return nuevoReloj;
-                    }
-                );
-
-            console.log(
-                `✅ ${relojes.length} relojes encontrados`
-            );
-
-            return res.json(
-                relojes
-            );
-
-        } catch (error) {
-
-            console.error(
-                "=========================================="
-            );
-
-            console.error(
-                "❌ ERROR REAL EN GET /api/relojes"
-            );
-
-            console.error(
-                "Mensaje:",
-                error?.message
-            );
-
-            console.error(
-                "Código:",
-                error?.code
-            );
-
-            console.error(
-                "Detalle:",
-                error?.detail
-            );
-
-            console.error(
-                "Columna:",
-                error?.column
-            );
-
-            console.error(
-                "Tabla:",
-                error?.table
-            );
-
-            console.error(
-                "Stack:",
-                error?.stack
-            );
-
-            console.error(
-                "=========================================="
-            );
-
-            return res.status(500).json({
-                error:
-                    "No se pudieron obtener los relojes.",
-                mensaje:
-                    error?.message || null,
-                codigo:
-                    error?.code || null,
-                detalle:
-                    error?.detail || null
-            });
-        }
-    }
-);
-
-// =========================================================
-// GET UN RELOJ
-// =========================================================
-
-app.get(
-    "/api/relojes/:id",
-    async (req, res) => {
-
-        try {
-
-            const {
-                id
-            } = req.params;
-
-            const resultado =
-                await pool.query(
-                    `
-                    SELECT
-                        id,
-                        nombre,
-                        marca,
-                        categoria,
-                        precio,
-                        descripcion,
-                        stock,
-                        imagen,
-                        imagen_mime,
-                        creado_en,
-                        actualizado_en
-                    FROM relojes
-                    WHERE id = $1
-                    `,
-                    [id]
-                );
-
-            if (
-                resultado.rows.length === 0
-            ) {
-
-                return res.status(404).json({
-                    error:
-                        "Reloj no encontrado."
-                });
-            }
-
-            const reloj =
-                resultado.rows[0];
-
-            if (
-                reloj.imagen_mime
-            ) {
-
-                reloj.imagen =
-                    `/api/relojes/${reloj.id}/imagen`;
-            }
-
-            delete reloj.imagen_mime;
-
-            return res.json(
-                reloj
-            );
-
-        } catch (error) {
-
-            console.error(
-                "❌ ERROR GET RELOJ:",
-                error
-            );
-
-            return res.status(500).json({
-                error:
-                    "Error interno del servidor.",
-                detalle:
-                    error.message
-            });
-        }
-    }
-);
-
-// =========================================================
-// IMAGEN DE RELOJ
-// =========================================================
-
-app.get(
-    "/api/relojes/:id/imagen",
-    async (req, res) => {
-
-        try {
-
-            const {
-                id
-            } = req.params;
-
-            const resultado =
-                await pool.query(
-                    `
-                    SELECT
-                        imagen_data,
-                        imagen_mime
-                    FROM relojes
-                    WHERE id = $1
-                    `,
-                    [id]
-                );
-
-            if (
-                resultado.rows.length === 0
-            ) {
-
-                return res.status(404).send(
-                    "Imagen no encontrada."
-                );
-            }
-
-            const reloj =
-                resultado.rows[0];
-
-            if (
-                !reloj.imagen_data
-            ) {
-
-                return res.status(404).send(
-                    "Este reloj no tiene imagen."
-                );
-            }
-
-            res.setHeader(
-                "Content-Type",
-                reloj.imagen_mime ||
-                "image/jpeg"
-            );
-
-            res.setHeader(
-                "Cache-Control",
-                "public, max-age=86400"
-            );
-
-            return res.send(
-                reloj.imagen_data
-            );
-
-        } catch (error) {
-
-            console.error(
-                "❌ ERROR OBTENIENDO IMAGEN:",
-                error
-            );
-
-            return res.status(500).send(
-                "No se pudo cargar la imagen."
-            );
-        }
-    }
-);
-
-// =========================================================
-// AGREGAR RELOJ
-// =========================================================
-
-app.post(
-    "/api/relojes",
-    autenticar,
-    soloAdmin,
-    upload.single("imagen"),
-
-    async (req, res) => {
-
-        // =====================================================
-        // PRUEBA PARA COMPROBAR QUE EL POST LLEGA
-        // =====================================================
-
-        console.log(
-            "🔥🔥🔥 POST /api/relojes RECIBIDO 🔥🔥🔥"
-        );
-
-        console.log(
-            "BODY:",
-            req.body
-        );
-
-        console.log(
-            "FILE:",
-            req.file
-        );
-
-        console.log(
-            "USUARIO:",
-            req.usuario
-        );
-
-        try {
-
-            const {
-                nombre,
-                marca,
-                categoria,
-                precio,
-                descripcion,
-                stock
-            } = req.body;
-
-            console.log(
-                "=========================================="
-            );
-
-            console.log(
-                "📥 DATOS PARA NUEVO RELOJ"
-            );
-
-            console.log({
-                nombre,
-                marca,
-                categoria,
-                precio,
-                descripcion,
-                stock,
-                tieneImagen:
-                    !!req.file
-            });
-
-            // -----------------------------------------
-            // NOMBRE
-            // -----------------------------------------
-
-            if (
-                !nombre ||
-                !nombre.trim()
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "El nombre del reloj es obligatorio."
-                });
-            }
-
-            // -----------------------------------------
-            // MARCA
-            // -----------------------------------------
-
-            if (
-                !marca ||
-                !marca.trim()
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "La marca es obligatoria."
-                });
-            }
-
-            // -----------------------------------------
-            // CATEGORÍA
-            // -----------------------------------------
-
-            if (
-                !categoria ||
-                !categoria.trim()
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "Debes seleccionar una categoría."
-                });
-            }
-
-            if (
-                !categoriaValida(
-                    categoria
-                )
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "La categoría seleccionada no es válida."
-                });
-            }
-
-            // -----------------------------------------
-            // PRECIO
-            // -----------------------------------------
-
-            const precioNumero =
-                Number(precio);
-
-            if (
-                !Number.isFinite(
-                    precioNumero
-                ) ||
-                precioNumero < 0
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "El precio no es válido."
-                });
-            }
-
-            // -----------------------------------------
-            // STOCK
-            // -----------------------------------------
-
-            const stockNumero =
-                Number(
-                    stock || 0
-                );
-
-            if (
-                !Number.isInteger(
-                    stockNumero
-                ) ||
-                stockNumero < 0
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "El stock no es válido."
-                });
-            }
-
-            // -----------------------------------------
-            // IMAGEN
-            // -----------------------------------------
-
-            let imagenData = null;
-            let imagenMime = null;
-
-            if (req.file) {
-
-                imagenData =
-                    req.file.buffer;
-
-                imagenMime =
-                    req.file.mimetype;
-
-                console.log(
-                    "🖼️ Imagen recibida"
-                );
-
-                console.log(
-                    "Tipo:",
+                `,
+                [
+                    nombre,
+                    marca,
+                    categoria,
+                    precio,
+                    descripcion,
+                    stock,
+                    imagenData,
                     imagenMime
-                );
-
-                console.log(
-                    "Tamaño:",
-                    req.file.size,
-                    "bytes"
-                );
-            } else {
-
-                console.log(
-                    "ℹ️ El reloj se guardará SIN imagen."
-                );
-            }
-
-            // -----------------------------------------
-            // INSERT
-            // -----------------------------------------
-
-            console.log(
-                "📤 Ejecutando INSERT..."
+                ]
             );
 
-            const resultado =
-                await pool.query(
-                    `
-                    INSERT INTO relojes
-                    (
-                        nombre,
-                        marca,
-                        categoria,
-                        precio,
-                        descripcion,
-                        stock,
-                        imagen,
-                        imagen_data,
-                        imagen_mime
-                    )
-                    VALUES
-                    (
-                        $1,
-                        $2,
-                        $3,
-                        $4,
-                        $5,
-                        $6,
-                        NULL,
-                        $7,
-                        $8
-                    )
-                    RETURNING
-                        id,
-                        nombre,
-                        marca,
-                        categoria,
-                        precio,
-                        descripcion,
-                        stock,
-                        imagen,
-                        imagen_mime,
-                        creado_en,
-                        actualizado_en
-                    `,
-                    [
-                        nombre.trim(),
-                        marca.trim(),
-                        categoria.trim(),
-                        precioNumero,
-                        descripcion
-                            ? descripcion.trim()
-                            : "",
-                        stockNumero,
-                        imagenData,
-                        imagenMime
-                    ]
-                );
-
-            console.log(
-                "✅ INSERT EJECUTADO"
-            );
-
-            const reloj =
-                resultado.rows[0];
-
-            if (
-                reloj.imagen_mime
-            ) {
-
-                reloj.imagen =
-                    `/api/relojes/${reloj.id}/imagen`;
-            }
-
-            delete reloj.imagen_mime;
-
-            console.log(
-                "✅ RELOJ GUARDADO:"
-            );
-
-            console.log(
-                reloj
-            );
-
-            console.log(
-                "=========================================="
-            );
+            const reloj = formatearRelojRespuesta(resultado.rows[0]);
 
             return res.status(201).json({
                 ok: true,
-                mensaje:
-                    "Reloj agregado correctamente.",
+                mensaje: "Reloj agregado correctamente.",
                 reloj
             });
-
         } catch (error) {
-
-            console.error(
-                "=========================================="
-            );
-
-            console.error(
-                "🚨🚨🚨 ERROR REAL DEL POST /api/relojes 🚨🚨🚨"
-            );
-
-            console.error(
-                "MESSAGE:",
-                error?.message
-            );
-
-            console.error(
-                "CODE:",
-                error?.code
-            );
-
-            console.error(
-                "DETAIL:",
-                error?.detail
-            );
-
-            console.error(
-                "TABLE:",
-                error?.table
-            );
-
-            console.error(
-                "COLUMN:",
-                error?.column
-            );
-
-            console.error(
-                "CONSTRAINT:",
-                error?.constraint
-            );
-
-            console.error(
-                "STACK:",
-                error?.stack
-            );
-
-            console.error(
-                "=========================================="
-            );
+            console.error("❌ ERROR EN POST /api/relojes:", error.message);
 
             return res.status(500).json({
-                error:
-                    error?.message ||
-                    "No se pudo agregar el reloj.",
-                codigo:
-                    error?.code ||
-                    null,
-                detalle:
-                    error?.detail ||
-                    null
+                error: "No se pudo agregar el reloj."
             });
         }
     }
@@ -1192,14 +683,21 @@ app.put(
     autenticar,
     soloAdmin,
     upload.single("imagen"),
-
     async (req, res) => {
-
         try {
+            const id = parseIdPositivo(req.params.id);
 
-            const {
-                id
-            } = req.params;
+            if (!id) {
+                return res.status(400).json({
+                    error: "ID de reloj no válido."
+                });
+            }
+
+            const validacion = validarDatosReloj(req.body);
+
+            if (validacion.error) {
+                return res.status(400).json({ error: validacion.error });
+            }
 
             const {
                 nombre,
@@ -1208,286 +706,112 @@ app.put(
                 precio,
                 descripcion,
                 stock
-            } = req.body;
+            } = validacion.datos;
 
-            // -----------------------------------------
-            // VALIDACIONES
-            // -----------------------------------------
+            const existe = await pool.query(
+                "SELECT id FROM relojes WHERE id = $1",
+                [id]
+            );
 
-            if (
-                !nombre ||
-                !nombre.trim()
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "El nombre del reloj es obligatorio."
-                });
-            }
-
-            if (
-                !marca ||
-                !marca.trim()
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "La marca es obligatoria."
-                });
-            }
-
-            if (
-                !categoria ||
-                !categoria.trim()
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "Debes seleccionar una categoría."
-                });
-            }
-
-            if (
-                !categoriaValida(
-                    categoria
-                )
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "La categoría seleccionada no es válida."
-                });
-            }
-
-            const precioNumero =
-                Number(precio);
-
-            if (
-                !Number.isFinite(
-                    precioNumero
-                ) ||
-                precioNumero < 0
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "El precio no es válido."
-                });
-            }
-
-            const stockNumero =
-                Number(
-                    stock || 0
-                );
-
-            if (
-                !Number.isInteger(
-                    stockNumero
-                ) ||
-                stockNumero < 0
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "El stock no es válido."
-                });
-            }
-
-            // -----------------------------------------
-            // COMPROBAR EXISTENCIA
-            // -----------------------------------------
-
-            const existe =
-                await pool.query(
-                    `
-                    SELECT id
-                    FROM relojes
-                    WHERE id = $1
-                    `,
-                    [id]
-                );
-
-            if (
-                existe.rows.length === 0
-            ) {
-
+            if (existe.rows.length === 0) {
                 return res.status(404).json({
-                    error:
-                        "Reloj no encontrado."
+                    error: "Reloj no encontrado."
                 });
             }
 
             let resultado;
 
-            // -----------------------------------------
-            // CON IMAGEN NUEVA
-            // -----------------------------------------
-
             if (req.file) {
-
-                resultado =
-                    await pool.query(
-                        `
-                        UPDATE relojes
-                        SET
-                            nombre = $1,
-                            marca = $2,
-                            categoria = $3,
-                            precio = $4,
-                            descripcion = $5,
-                            stock = $6,
-                            imagen = NULL,
-                            imagen_data = $7,
-                            imagen_mime = $8,
-                            actualizado_en = NOW()
-                        WHERE id = $9
-                        RETURNING
-                            id,
-                            nombre,
-                            marca,
-                            categoria,
-                            precio,
-                            descripcion,
-                            stock,
-                            imagen,
-                            imagen_mime,
-                            creado_en,
-                            actualizado_en
-                        `,
-                        [
-                            nombre.trim(),
-                            marca.trim(),
-                            categoria.trim(),
-                            precioNumero,
-                            descripcion
-                                ? descripcion.trim()
-                                : "",
-                            stockNumero,
-                            req.file.buffer,
-                            req.file.mimetype,
-                            id
-                        ]
-                    );
-
+                resultado = await pool.query(
+                    `
+                    UPDATE relojes
+                    SET
+                        nombre = $1,
+                        marca = $2,
+                        categoria = $3,
+                        precio = $4,
+                        descripcion = $5,
+                        stock = $6,
+                        imagen = NULL,
+                        imagen_data = $7,
+                        imagen_mime = $8,
+                        actualizado_en = NOW()
+                    WHERE id = $9
+                    RETURNING
+                        id,
+                        nombre,
+                        marca,
+                        categoria,
+                        precio,
+                        descripcion,
+                        stock,
+                        imagen,
+                        imagen_mime,
+                        creado_en,
+                        actualizado_en
+                    `,
+                    [
+                        nombre,
+                        marca,
+                        categoria,
+                        precio,
+                        descripcion,
+                        stock,
+                        req.file.buffer,
+                        req.file.mimetype,
+                        id
+                    ]
+                );
             } else {
-
-                // -----------------------------------------
-                // SIN CAMBIAR IMAGEN
-                // -----------------------------------------
-
-                resultado =
-                    await pool.query(
-                        `
-                        UPDATE relojes
-                        SET
-                            nombre = $1,
-                            marca = $2,
-                            categoria = $3,
-                            precio = $4,
-                            descripcion = $5,
-                            stock = $6,
-                            actualizado_en = NOW()
-                        WHERE id = $7
-                        RETURNING
-                            id,
-                            nombre,
-                            marca,
-                            categoria,
-                            precio,
-                            descripcion,
-                            stock,
-                            imagen,
-                            imagen_mime,
-                            creado_en,
-                            actualizado_en
-                        `,
-                        [
-                            nombre.trim(),
-                            marca.trim(),
-                            categoria.trim(),
-                            precioNumero,
-                            descripcion
-                                ? descripcion.trim()
-                                : "",
-                            stockNumero,
-                            id
-                        ]
-                    );
+                resultado = await pool.query(
+                    `
+                    UPDATE relojes
+                    SET
+                        nombre = $1,
+                        marca = $2,
+                        categoria = $3,
+                        precio = $4,
+                        descripcion = $5,
+                        stock = $6,
+                        actualizado_en = NOW()
+                    WHERE id = $7
+                    RETURNING
+                        id,
+                        nombre,
+                        marca,
+                        categoria,
+                        precio,
+                        descripcion,
+                        stock,
+                        imagen,
+                        imagen_mime,
+                        creado_en,
+                        actualizado_en
+                    `,
+                    [
+                        nombre,
+                        marca,
+                        categoria,
+                        precio,
+                        descripcion,
+                        stock,
+                        id
+                    ]
+                );
             }
 
-            const reloj =
-                resultado.rows[0];
-
-            if (
-                reloj.imagen_mime
-            ) {
-
-                reloj.imagen =
-                    `/api/relojes/${reloj.id}/imagen`;
-            }
-
-            delete reloj.imagen_mime;
-
-            console.log(
-                `✅ Reloj ${id} actualizado correctamente.`
-            );
+            const reloj = formatearRelojRespuesta(resultado.rows[0]);
 
             return res.json({
                 ok: true,
-                mensaje:
-                    "Reloj actualizado correctamente.",
+                mensaje: "Reloj actualizado correctamente.",
                 reloj
             });
-
         } catch (error) {
-
-            console.error(
-                "=========================================="
-            );
-
-            console.error(
-                "❌ ERROR REAL AL EDITAR RELOJ"
-            );
-
-            console.error(
-                "Mensaje:",
-                error?.message
-            );
-
-            console.error(
-                "Código:",
-                error?.code
-            );
-
-            console.error(
-                "Detalle:",
-                error?.detail
-            );
-
-            console.error(
-                "Columna:",
-                error?.column
-            );
-
-            console.error(
-                "Stack:",
-                error?.stack
-            );
-
-            console.error(
-                "=========================================="
-            );
+            console.error("❌ ERROR AL EDITAR RELOJ:", error.message);
 
             return res.status(500).json({
-                error:
-                    error?.message ||
-                    "No se pudo actualizar el reloj.",
-                codigo:
-                    error?.code ||
-                    null,
-                detalle:
-                    error?.detail ||
-                    null
+                error: "No se pudo actualizar el reloj."
             });
         }
     }
@@ -1501,214 +825,108 @@ app.delete(
     "/api/relojes/:id",
     autenticar,
     soloAdmin,
-
     async (req, res) => {
-
         try {
+            const id = parseIdPositivo(req.params.id);
 
-            const {
-                id
-            } = req.params;
-
-            const resultado =
-                await pool.query(
-                    `
-                    DELETE FROM relojes
-                    WHERE id = $1
-                    RETURNING id
-                    `,
-                    [id]
-                );
-
-            if (
-                resultado.rows.length === 0
-            ) {
-
-                return res.status(404).json({
-                    error:
-                        "Reloj no encontrado."
+            if (!id) {
+                return res.status(400).json({
+                    error: "ID de reloj no válido."
                 });
             }
 
-            console.log(
-                `🗑️ Reloj ${id} eliminado.`
+            const resultado = await pool.query(
+                `
+                DELETE FROM relojes
+                WHERE id = $1
+                RETURNING id
+                `,
+                [id]
             );
+
+            if (resultado.rows.length === 0) {
+                return res.status(404).json({
+                    error: "Reloj no encontrado."
+                });
+            }
 
             return res.json({
                 ok: true,
-                mensaje:
-                    "Reloj eliminado correctamente."
+                mensaje: "Reloj eliminado correctamente."
             });
-
         } catch (error) {
-
-            console.error(
-                "❌ ERROR ELIMINANDO RELOJ"
-            );
-
-            console.error(
-                error
-            );
+            console.error("❌ ERROR ELIMINANDO RELOJ:", error.message);
 
             return res.status(500).json({
-                error:
-                    error?.message ||
-                    "No se pudo eliminar el reloj."
+                error: "No se pudo eliminar el reloj."
             });
         }
     }
 );
 
 // =========================================================
-// ERRORES DE MULTER
+// MANEJO DE ERRORES DE MULTER / MIDDLEWARE
 // =========================================================
 
-app.use(
-    (
-        error,
-        req,
-        res,
-        next
-    ) => {
+app.use((error, req, res, next) => {
+    console.error("❌ ERROR DE MIDDLEWARE:", error?.message);
 
-        console.error(
-            "=========================================="
-        );
-
-        console.error(
-            "❌ ERROR DE MIDDLEWARE"
-        );
-
-        console.error(
-            "Mensaje:",
-            error?.message
-        );
-
-        console.error(
-            "Código:",
-            error?.code
-        );
-
-        console.error(
-            "Stack:",
-            error?.stack
-        );
-
-        console.error(
-            "=========================================="
-        );
-
-        if (
-            error instanceof
-            multer.MulterError
-        ) {
-
-            if (
-                error.code ===
-                "LIMIT_FILE_SIZE"
-            ) {
-
-                return res.status(400).json({
-                    error:
-                        "La imagen no puede pesar más de 5 MB."
-                });
-            }
-
+    if (error instanceof multer.MulterError) {
+        if (error.code === "LIMIT_FILE_SIZE") {
             return res.status(400).json({
-                error:
-                    error.message
+                error: "La imagen no puede pesar más de 5 MB."
             });
         }
 
-        if (error) {
-
-            return res.status(400).json({
-                error:
-                    error.message
-            });
-        }
-
-        next();
+        return res.status(400).json({
+            error: error.message
+        });
     }
-);
+
+    if (error) {
+        return res.status(400).json({
+            error: error.message || "Solicitud no válida."
+        });
+    }
+
+    next();
+});
 
 // =========================================================
-// RUTA PRINCIPAL
+// 404 PARA RUTAS /api NO EXISTENTES Y RUTA PRINCIPAL SPA
 // =========================================================
 
-app.use(
-    (req, res) => {
+app.use("/api", (req, res) => {
+    return res.status(404).json({
+        error: "Ruta de API no encontrada."
+    });
+});
 
-        return res.sendFile(
-            path.join(
-                __dirname,
-                "public",
-                "index.html"
-            )
-        );
-    }
-);
+app.use((req, res) => {
+    return res.sendFile(
+        path.join(__dirname, "public", "index.html")
+    );
+});
 
 // =========================================================
 // INICIAR SERVIDOR
 // =========================================================
 
 async function iniciarServidor() {
+    if (!JWT_SECRET) {
+        console.error("❌ JWT_SECRET no está configurado en las variables de entorno.");
+        process.exit(1);
+    }
 
     try {
+        await pool.query("SELECT NOW()");
+        console.log("✅ Conexión con PostgreSQL correcta.");
 
-        await pool.query(
-            "SELECT NOW()"
-        );
-
-        console.log(
-            "✅ Conexión con PostgreSQL correcta."
-        );
-
-        app.listen(
-            PORT,
-            () => {
-
-                console.log(
-                    `🚀 CyberTimeLima funcionando en puerto ${PORT}`
-                );
-            }
-        );
-
+        app.listen(PORT, () => {
+            console.log(`🚀 CyberTimeLima funcionando en puerto ${PORT}`);
+        });
     } catch (error) {
-
-        console.error(
-            "=========================================="
-        );
-
-        console.error(
-            "❌ NO SE PUDO CONECTAR CON POSTGRESQL"
-        );
-
-        console.error(
-            "Mensaje:",
-            error.message
-        );
-
-        console.error(
-            "Código:",
-            error.code
-        );
-
-        console.error(
-            "Detalle:",
-            error.detail
-        );
-
-        console.error(
-            "Stack:",
-            error.stack
-        );
-
-        console.error(
-            "=========================================="
-        );
-
+        console.error("❌ NO SE PUDO CONECTAR CON POSTGRESQL:", error.message);
         process.exit(1);
     }
 }

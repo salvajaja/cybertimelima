@@ -2392,6 +2392,76 @@ function formatearTamanoArchivo(bytes) {
 }
 
 
+async function optimizarImagenParaSubida(archivo) {
+
+    if (!archivo || !archivo.type || !archivo.type.startsWith("image/")) {
+        return archivo;
+    }
+
+    const MAX_DIMENSION = 1200;
+    const objectUrl = URL.createObjectURL(archivo);
+
+    try {
+        const img = await new Promise((resolve, reject) => {
+            const imagen = new Image();
+            imagen.onload = () => resolve(imagen);
+            imagen.onerror = () => reject(new Error("No se pudo leer la imagen."));
+            imagen.src = objectUrl;
+        });
+
+        const anchoOriginal = img.naturalWidth || img.width;
+        const altoOriginal = img.naturalHeight || img.height;
+
+        if (!anchoOriginal || !altoOriginal) {
+            return archivo;
+        }
+
+        const escala = Math.min(
+            1,
+            MAX_DIMENSION / Math.max(anchoOriginal, altoOriginal)
+        );
+
+        const anchoDestino = Math.max(1, Math.round(anchoOriginal * escala));
+        const altoDestino = Math.max(1, Math.round(altoOriginal * escala));
+
+        if (escala === 1 && archivo.size <= 220 * 1024) {
+            return archivo;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = anchoDestino;
+        canvas.height = altoDestino;
+
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+            return archivo;
+        }
+
+        ctx.drawImage(img, 0, 0, anchoDestino, altoDestino);
+
+        const blob = await new Promise(resolve =>
+            canvas.toBlob(resolve, "image/webp", 0.82)
+        );
+
+        if (!blob || blob.type !== "image/webp") {
+            return archivo;
+        }
+
+        if (blob.size >= archivo.size && escala === 1) {
+            return archivo;
+        }
+
+        const nombreBase = archivo.name.replace(/\.[^.]+$/, "") || "reloj";
+        return new File([blob], `${nombreBase}.webp`, { type: "image/webp" });
+    } catch {
+        return archivo;
+    } finally {
+        URL.revokeObjectURL(objectUrl);
+    }
+
+}
+
+
 function limpiarInfoArchivoSeleccionado() {
 
     if (imagenArchivoInfo) {
@@ -2895,18 +2965,12 @@ async function guardarReloj(event) {
     );
 
 
-    if (
-        relojImagen &&
-        relojImagen.files &&
-        relojImagen.files.length > 0
-    ) {
-
-        datos.append(
-            "imagen",
-            relojImagen.files[0]
+    const tieneImagenNueva =
+        Boolean(
+            relojImagen &&
+            relojImagen.files &&
+            relojImagen.files.length > 0
         );
-
-    }
 
 
     const id =
@@ -2930,27 +2994,27 @@ async function guardarReloj(event) {
 
 
         guardarRelojButton.textContent =
-            esEdicion
-                ? "Guardando..."
-                : "Agregando...";
+            tieneImagenNueva
+                ? "Optimizando imagen..."
+                : (esEdicion ? "Guardando..." : "Agregando...");
 
 
-        console.log(
-            "📤 Enviando reloj:",
-            {
-                nombre,
-                marca,
-                categoria,
-                precio,
-                stock,
-                tieneImagen:
-                    Boolean(
-                        relojImagen &&
-                        relojImagen.files &&
-                        relojImagen.files.length
-                    )
-            }
-        );
+        if (tieneImagenNueva) {
+            const archivoOptimizado =
+                await optimizarImagenParaSubida(
+                    relojImagen.files[0]
+                );
+
+            datos.append(
+                "imagen",
+                archivoOptimizado
+            );
+
+            guardarRelojButton.textContent =
+                esEdicion
+                    ? "Guardando..."
+                    : "Agregando...";
+        }
 
 
         const response =
