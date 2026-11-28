@@ -16,6 +16,19 @@
     <title>CyberTimeLima | Catálogo de Relojes</title>
 
     <link
+        rel="icon"
+        type="image/svg+xml"
+        href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='10' fill='%23090a0c'/%3E%3Crect x='17' y='3' width='6' height='3' rx='1' fill='%23c9a86a'/%3E%3Ccircle cx='20' cy='22' r='13' fill='none' stroke='%23c9a86a' stroke-width='2'/%3E%3Cline x1='20' y1='22' x2='14.5' y2='16.5' stroke='%23e2c78e' stroke-width='2' stroke-linecap='round'/%3E%3Cline x1='20' y1='22' x2='26.5' y2='16' stroke='%23e2c78e' stroke-width='1.5' stroke-linecap='round'/%3E%3Ccircle cx='20' cy='22' r='1.8' fill='%23c9a86a'/%3E%3C/svg%3E"
+    >
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+        rel="stylesheet"
+    >
+
+    <link
         rel="stylesheet"
         href="styles.css"
     >
@@ -34,11 +47,51 @@
             <a
                 href="#inicio"
                 class="logo"
+                aria-label="CyberTimeLima - Inicio"
             >
-                CyberTime<span>Lima</span>
+                <svg
+                    class="logo-mark"
+                    viewBox="0 0 40 40"
+                    fill="none"
+                    xmlns="http://www.w3.org/2000/svg"
+                    aria-hidden="true"
+                >
+                    <rect x="17" y="2.5" width="6" height="3" rx="1" fill="currentColor" />
+                    <line x1="20" y1="5.5" x2="20" y2="8" stroke="currentColor" stroke-width="1.5" />
+                    <circle cx="20" cy="22" r="14" stroke="currentColor" stroke-width="1.6" />
+                    <circle cx="20" cy="22" r="10.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.9" />
+                    <line x1="20" y1="10" x2="20" y2="12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                    <line x1="20" y1="32" x2="20" y2="34" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                    <line x1="8" y1="22" x2="10" y2="22" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                    <line x1="30" y1="22" x2="32" y2="22" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                    <line x1="20" y1="22" x2="14.5" y2="16.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                    <line x1="20" y1="22" x2="26.5" y2="16" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                    <circle cx="20" cy="22" r="1.6" fill="currentColor" />
+                </svg>
+
+                <span class="logo-wordmark">
+                    <span class="logo-name">CyberTime<span>Lima</span></span>
+                    <span class="logo-tagline">ALTA RELOJERÍA</span>
+                </span>
             </a>
 
-            <nav class="nav">
+            <button
+                id="mobileMenuButton"
+                class="mobile-menu-toggle"
+                type="button"
+                aria-label="Abrir menú de navegación"
+                aria-controls="primaryNav"
+                aria-expanded="false"
+            >
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+
+            <nav
+                id="primaryNav"
+                class="nav"
+            >
 
                 <a href="#inicio">
                     Inicio
@@ -108,35 +161,54 @@
 
         <section
             id="inicio"
-            class="hero"
+            class="hero page-view is-active"
         >
 
             <div class="container hero-content">
 
                 <div class="hero-text">
 
-                    <p class="eyebrow">
-                        CYBERTIMELIMA
+                    <p class="eyebrow hero-stagger-1">
+                        CYBERTIMELIMA · ALTA RELOJERÍA VINTAGE
                     </p>
 
-                    <h1>
+                    <h1 class="hero-stagger-2">
                         El tiempo también
                         <span>define tu estilo.</span>
                     </h1>
 
-                    <p>
-                        Descubre nuestro catálogo de relojes
-                        seleccionados para quienes buscan
-                        diseño, personalidad y precisión.
+                    <p class="hero-stagger-3">
+                        Descubre nuestro catálogo de relojes antiguos y piezas
+                        seleccionadas para quienes valoran la historia,
+                        la precisión y el carácter atemporal.
                     </p>
 
-                    <a
-                        href="#catalogo"
-                        class="btn btn-primary"
-                    >
-                        Ver catálogo
-                    </a>
+                    <div class="hero-actions hero-stagger-4">
+                        <a
+                            href="#catalogo"
+                            class="btn btn-primary btn-large"
+                        >
+                            Ver catálogo
+                        </a>
 
+                        <a
+                            href="#nosotros"
+                            class="btn btn-outline btn-large"
+                        >
+                            Nuestra esencia
+                        </a>
+                    </div>
+
+                </div>
+
+                <div class="hero-ornament" aria-hidden="true">
+                    <div class="watch-dial-ring">
+                        <div class="watch-dial-inner">
+                            <span class="watch-dial-mark">XII</span>
+                            <span class="watch-dial-brand">CTL</span>
+                            <span class="watch-dial-sub">EDICIÓN CLÁSICA</span>
+                        </div>
+                    </div>
                 </div>
 
             </div>
@@ -150,7 +222,7 @@
 
         <section
             id="catalogo"
-            class="section"
+            class="section page-view"
         >
 
             <div class="container">
@@ -345,7 +417,7 @@
 
         <section
             id="nosotros"
-            class="section section-dark"
+            class="section section-dark page-view"
         >
 
             <div class="container about">
@@ -391,7 +463,7 @@
 
         <section
             id="contacto"
-            class="section"
+            class="section page-view"
         >
 
             <div class="container contact">
@@ -428,6 +500,90 @@
         </section>
 
     </main>
+
+
+    <!-- =====================================================
+         FOOTER
+    ====================================================== -->
+
+    <footer class="footer">
+
+        <div class="container">
+
+            <div class="footer-grid">
+
+                <div class="footer-brand">
+
+                    <a
+                        href="#inicio"
+                        class="logo"
+                        aria-label="CyberTimeLima - Inicio"
+                    >
+                        <svg
+                            class="logo-mark"
+                            viewBox="0 0 40 40"
+                            fill="none"
+                            xmlns="http://www.w3.org/2000/svg"
+                            aria-hidden="true"
+                        >
+                            <rect x="17" y="2.5" width="6" height="3" rx="1" fill="currentColor" />
+                            <line x1="20" y1="5.5" x2="20" y2="8" stroke="currentColor" stroke-width="1.5" />
+                            <circle cx="20" cy="22" r="14" stroke="currentColor" stroke-width="1.6" />
+                            <circle cx="20" cy="22" r="10.5" stroke="currentColor" stroke-opacity="0.35" stroke-width="0.9" />
+                            <line x1="20" y1="10" x2="20" y2="12" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                            <line x1="20" y1="32" x2="20" y2="34" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                            <line x1="8" y1="22" x2="10" y2="22" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                            <line x1="30" y1="22" x2="32" y2="22" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                            <line x1="20" y1="22" x2="14.5" y2="16.5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+                            <line x1="20" y1="22" x2="26.5" y2="16" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
+                            <circle cx="20" cy="22" r="1.6" fill="currentColor" />
+                        </svg>
+
+                        <span class="logo-wordmark">
+                            <span class="logo-name">CyberTime<span>Lima</span></span>
+                            <span class="logo-tagline">ALTA RELOJERÍA</span>
+                        </span>
+                    </a>
+
+                    <p class="footer-description">
+                        Catálogo curado de relojes antiguos, clásicos y piezas de
+                        colección. Autenticidad, historia y carácter atemporal.
+                    </p>
+
+                </div>
+
+                <div class="footer-column">
+
+                    <h3 class="footer-heading">
+                        Atención al cliente
+                    </h3>
+
+                    <div class="footer-contact-info">
+                        <p>Atención en Lima, Perú · Entregas previa coordinación</p>
+                        <p>Consultas sobre disponibilidad, estado y precios por WhatsApp</p>
+                        <a
+                            id="footerWhatsappLink"
+                            href="#"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="footer-whatsapp-link"
+                        >
+                            Consultar por WhatsApp →
+                        </a>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="footer-bottom">
+                <p>© 2026 CyberTimeLima. Todos los derechos reservados.</p>
+                <p class="footer-motto">Piezas con historia · Precisión atemporal</p>
+            </div>
+
+        </div>
+
+    </footer>
 
 
     <!-- =====================================================
@@ -549,7 +705,7 @@
 
     <div
         id="adminModal"
-        class="modal hidden"
+        class="modal modal-sheet hidden"
     >
 
         <div
@@ -557,53 +713,40 @@
             data-close="adminModal"
         ></div>
 
-        <div class="modal-content modal-large">
+        <div class="modal-content modal-large modal-sheet-content">
 
-            <button
-                class="modal-close"
-                data-close="adminModal"
-                type="button"
-                aria-label="Cerrar"
-            >
-                ×
-            </button>
+            <div class="modal-sheet-header">
 
+                <div>
+                    <p class="eyebrow">
+                        ADMINISTRACIÓN
+                    </p>
 
-            <!-- =================================================
-                 ADMIN HEADER
-            ================================================== -->
+                    <h2>
+                        Gestionar relojes
+                    </h2>
+                </div>
 
-            <details
-                class="admin-section"
-                open
-            >
+                <button
+                    class="modal-close"
+                    data-close="adminModal"
+                    type="button"
+                    aria-label="Cerrar"
+                >
+                    ×
+                </button>
 
-                <summary class="admin-section-title">
+            </div>
 
-                    <div>
+            <div class="admin-toolbar">
 
-                        <p class="eyebrow">
-                            ADMINISTRACIÓN
-                        </p>
-
-                        <h2>
-                            Gestionar relojes
-                        </h2>
-
-                    </div>
-
-                    <span class="admin-section-arrow">
-                        +
+                <div class="admin-toolbar-top">
+                    <span
+                        id="adminTotalCount"
+                        class="admin-count-badge"
+                    >
+                        0 relojes
                     </span>
-
-                </summary>
-
-
-                <!-- =================================================
-                     CONTENIDO ADMIN
-                ================================================== -->
-
-                <div class="admin-section-content">
 
                     <button
                         id="nuevoRelojButton"
@@ -612,16 +755,25 @@
                     >
                         + Nuevo reloj
                     </button>
-
-
-                    <div
-                        id="adminRelojes"
-                        class="admin-list"
-                    ></div>
-
                 </div>
 
-            </details>
+                <div class="admin-search-box">
+                    <input
+                        type="search"
+                        id="adminBuscar"
+                        placeholder="Buscar en inventario por nombre, marca o categoría..."
+                        autocomplete="off"
+                    >
+                </div>
+
+            </div>
+
+            <div class="modal-sheet-body">
+                <div
+                    id="adminRelojes"
+                    class="admin-list"
+                ></div>
+            </div>
 
         </div>
 
@@ -634,7 +786,7 @@
 
     <div
         id="relojFormModal"
-        class="modal hidden"
+        class="modal modal-sheet hidden"
     >
 
         <div
@@ -642,220 +794,256 @@
             data-close="relojFormModal"
         ></div>
 
-        <div class="modal-content">
+        <div class="modal-content modal-sheet-content">
 
-            <button
-                class="modal-close"
-                data-close="relojFormModal"
-                type="button"
-                aria-label="Cerrar"
-            >
-                ×
-            </button>
+            <div class="modal-sheet-header">
 
-            <p class="eyebrow">
-                ADMINISTRACIÓN
-            </p>
+                <div>
+                    <p class="eyebrow">
+                        ADMINISTRACIÓN
+                    </p>
 
-            <h2 id="relojFormTitulo">
-                Agregar reloj
-            </h2>
+                    <h2 id="relojFormTitulo">
+                        Agregar reloj
+                    </h2>
+                </div>
 
-
-            <form id="relojForm">
-
-                <!-- ID OCULTO -->
-
-                <input
-                    type="hidden"
-                    id="relojId"
+                <button
+                    class="modal-close"
+                    data-close="relojFormModal"
+                    type="button"
+                    aria-label="Cerrar"
                 >
+                    ×
+                </button>
+
+            </div>
 
 
-                <!-- NOMBRE -->
+            <form id="relojForm" class="reloj-form-layout">
 
-                <label for="relojNombre">
-                    Nombre
-                </label>
+                <div class="modal-sheet-body">
 
-                <input
-                    type="text"
-                    id="relojNombre"
-                    required
-                    placeholder="Ej. Classic Chronograph"
-                >
-
-
-                <!-- MARCA -->
-
-                <label for="relojMarca">
-                    Marca
-                </label>
-
-                <input
-                    type="text"
-                    id="relojMarca"
-                    required
-                    placeholder="Marca del reloj"
-                >
-
-
-                <!-- =================================================
-                     CATEGORÍA PREDEFINIDA
-                ================================================== -->
-
-                <label for="relojCategoria">
-                    Categoría
-                </label>
-
-                <select
-                    id="relojCategoria"
-                    required
-                >
-
-                    <option value="">
-                        Seleccionar categoría
-                    </option>
-
-                    <option value="Clásico">
-                        Clásico
-                    </option>
-
-                    <option value="Deportivo">
-                        Deportivo
-                    </option>
-
-                    <option value="Lujo">
-                        Lujo
-                    </option>
-
-                    <option value="Smartwatch">
-                        Smartwatch
-                    </option>
-
-                    <option value="Vintage">
-                        Vintage
-                    </option>
-
-                </select>
-
-
-                <!-- PRECIO -->
-
-                <label for="relojPrecio">
-                    Precio
-                </label>
-
-                <input
-                    type="number"
-                    id="relojPrecio"
-                    required
-                    min="0"
-                    step="0.01"
-                    placeholder="0.00"
-                >
-
-
-                <!-- STOCK -->
-
-                <label for="relojStock">
-                    Stock
-                </label>
-
-                <input
-                    type="number"
-                    id="relojStock"
-                    min="0"
-                    step="1"
-                    value="0"
-                >
-
-
-                <!-- DESCRIPCIÓN -->
-
-                <label for="relojDescripcion">
-                    Descripción
-                </label>
-
-                <textarea
-                    id="relojDescripcion"
-                    rows="5"
-                    placeholder="Descripción del reloj..."
-                ></textarea>
-
-
-                <!-- =================================================
-                     IMAGEN
-                ================================================== -->
-
-                <label for="relojImagen">
-                    Imagen del reloj
-                </label>
-
-                <div class="image-upload">
+                    <!-- ID OCULTO -->
 
                     <input
-                        type="file"
-                        id="relojImagen"
-                        accept="image/png,image/jpeg,image/webp"
+                        type="hidden"
+                        id="relojId"
                     >
 
-                    <p class="image-upload-text">
-                        Selecciona una imagen desde tu celular
-                        o computadora.
-                    </p>
 
-                    <p class="image-upload-help">
-                        PNG, JPG, JPEG o WEBP · Máximo 5 MB
-                    </p>
+                    <!-- NOMBRE -->
 
-                </div>
+                    <label for="relojNombre">
+                        Nombre
+                    </label>
 
-
-                <!-- =================================================
-                     PREVISUALIZACIÓN
-                ================================================== -->
-
-                <div
-                    id="imagenPreviewContainer"
-                    class="image-preview-container hidden"
-                >
-
-                    <p>
-                        Vista previa
-                    </p>
-
-                    <img
-                        id="imagenPreview"
-                        src=""
-                        alt="Vista previa"
-                        decoding="async"
+                    <input
+                        type="text"
+                        id="relojNombre"
+                        required
+                        placeholder="Ej. Omega Seamaster 1968"
                     >
 
+
+                    <!-- MARCA -->
+
+                    <label for="relojMarca">
+                        Marca
+                    </label>
+
+                    <input
+                        type="text"
+                        id="relojMarca"
+                        required
+                        placeholder="Marca del reloj"
+                    >
+
+
+                    <!-- =================================================
+                         CATEGORÍA PREDEFINIDA
+                    ================================================== -->
+
+                    <label for="relojCategoria">
+                        Categoría
+                    </label>
+
+                    <select
+                        id="relojCategoria"
+                        required
+                    >
+
+                        <option value="">
+                            Seleccionar categoría
+                        </option>
+
+                        <option value="Clásico">
+                            Clásico
+                        </option>
+
+                        <option value="Deportivo">
+                            Deportivo
+                        </option>
+
+                        <option value="Lujo">
+                            Lujo
+                        </option>
+
+                        <option value="Smartwatch">
+                            Smartwatch
+                        </option>
+
+                        <option value="Vintage">
+                            Vintage
+                        </option>
+
+                    </select>
+
+
+                    <!-- PRECIO Y STOCK EN 2 COLUMNAS -->
+
+                    <div class="form-row-2">
+
+                        <div>
+                            <label for="relojPrecio">
+                                Precio (S/.)
+                            </label>
+
+                            <input
+                                type="number"
+                                id="relojPrecio"
+                                required
+                                min="0"
+                                step="0.01"
+                                inputmode="decimal"
+                                placeholder="0.00"
+                            >
+                        </div>
+
+                        <div>
+                            <label for="relojStock">
+                                Stock
+                            </label>
+
+                            <input
+                                type="number"
+                                id="relojStock"
+                                min="0"
+                                step="1"
+                                inputmode="numeric"
+                                value="0"
+                            >
+                        </div>
+
+                    </div>
+
+
+                    <!-- DESCRIPCIÓN -->
+
+                    <label for="relojDescripcion">
+                        Descripción
+                    </label>
+
+                    <textarea
+                        id="relojDescripcion"
+                        rows="4"
+                        placeholder="Año aproximado, movimiento, estado de conservación..."
+                    ></textarea>
+
+
+                    <!-- =================================================
+                         IMAGEN
+                    ================================================== -->
+
+                    <label for="relojImagen">
+                        Imagen del reloj
+                    </label>
+
+                    <label
+                        for="relojImagen"
+                        class="image-upload image-upload-dropzone"
+                    >
+
+                        <input
+                            type="file"
+                            id="relojImagen"
+                            accept="image/png,image/jpeg,image/webp"
+                        >
+
+                        <span class="image-upload-icon" aria-hidden="true">📷</span>
+
+                        <span class="image-upload-text">
+                            Toca aquí para elegir o tomar una foto
+                        </span>
+
+                        <span class="image-upload-help">
+                            PNG, JPG, JPEG o WEBP · Máximo 5 MB
+                        </span>
+
+                    </label>
+
+                    <p
+                        id="imagenArchivoInfo"
+                        class="imagen-archivo-info hidden"
+                    ></p>
+
+
+                    <!-- =================================================
+                         PREVISUALIZACIÓN
+                    ================================================== -->
+
+                    <div
+                        id="imagenPreviewContainer"
+                        class="image-preview-container hidden"
+                    >
+
+                        <div class="image-preview-header">
+                            <p>
+                                Vista previa
+                            </p>
+
+                            <button
+                                type="button"
+                                id="quitarImagenButton"
+                                class="btn btn-outline btn-small hidden"
+                            >
+                                Quitar foto nueva
+                            </button>
+                        </div>
+
+                        <img
+                            id="imagenPreview"
+                            src=""
+                            alt="Vista previa"
+                            decoding="async"
+                        >
+
+                    </div>
+
+
+                    <!-- IMAGEN ACTUAL -->
+
+                    <p
+                        id="imagenActual"
+                        class="imagen-actual"
+                    ></p>
+
+
+                    <!-- ERROR DEL FORMULARIO -->
+
+                    <p
+                        id="relojFormError"
+                        class="form-error"
+                    ></p>
+
                 </div>
-
-
-                <!-- IMAGEN ACTUAL -->
-
-                <p
-                    id="imagenActual"
-                    class="imagen-actual"
-                ></p>
-
-
-                <!-- ERROR DEL FORMULARIO -->
-
-                <p
-                    id="relojFormError"
-                    class="form-error"
-                ></p>
 
 
                 <!-- =================================================
                      BOTONES
                 ================================================== -->
 
-                <div class="form-actions">
+                <div class="form-actions modal-sheet-footer">
 
                     <button
                         type="button"
@@ -880,6 +1068,18 @@
         </div>
 
     </div>
+
+
+    <!-- =====================================================
+         NOTIFICACIONES TOAST
+    ====================================================== -->
+
+    <div
+        id="toastContainer"
+        class="toast-container"
+        aria-live="polite"
+        aria-atomic="true"
+    ></div>
 
 
     <!-- =====================================================

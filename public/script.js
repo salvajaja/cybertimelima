@@ -51,6 +51,12 @@ const adminButton =
 const logoutButton =
     document.getElementById("logoutButton");
 
+const mobileMenuButton =
+    document.getElementById("mobileMenuButton");
+
+const primaryNav =
+    document.getElementById("primaryNav");
+
 
 const loginModal =
     document.getElementById("loginModal");
@@ -74,6 +80,12 @@ const adminModal =
 
 const adminRelojes =
     document.getElementById("adminRelojes");
+
+const adminBuscar =
+    document.getElementById("adminBuscar");
+
+const adminTotalCount =
+    document.getElementById("adminTotalCount");
 
 const nuevoRelojButton =
     document.getElementById("nuevoRelojButton");
@@ -135,6 +147,21 @@ const imagenActual =
         "imagenActual"
     );
 
+const imagenArchivoInfo =
+    document.getElementById(
+        "imagenArchivoInfo"
+    );
+
+const quitarImagenButton =
+    document.getElementById(
+        "quitarImagenButton"
+    );
+
+const toastContainer =
+    document.getElementById(
+        "toastContainer"
+    );
+
 
 const relojesContainer =
     document.getElementById(
@@ -193,6 +220,11 @@ const whatsappButton =
         "whatsappButton"
     );
 
+const footerWhatsappLink =
+    document.getElementById(
+        "footerWhatsappLink"
+    );
+
 
 // =========================================================
 // INICIO
@@ -208,6 +240,8 @@ async function iniciarAplicacion() {
 
     configurarEventos();
 
+    configurarNavegacionVistas();
+
     configurarWhatsApp();
 
     configurarCategorias();
@@ -215,6 +249,96 @@ async function iniciarAplicacion() {
     await comprobarSesion();
 
     await cargarRelojes();
+}
+
+
+function configurarNavegacionVistas() {
+
+    const vistas =
+        document.querySelectorAll(".page-view");
+
+    function mostrarVista(vistaId, actualizarHistorial = false) {
+
+        const vistaSeleccionada =
+            Array.from(vistas).find(
+                vista => vista.id === vistaId
+            ) || document.getElementById("inicio");
+
+        if (!vistaSeleccionada) {
+            return;
+        }
+
+        vistas.forEach(
+            vista => {
+                const activa = vista === vistaSeleccionada;
+
+                vista.classList.toggle(
+                    "is-active",
+                    activa
+                );
+
+                vista.setAttribute(
+                    "aria-hidden",
+                    String(!activa)
+                );
+            }
+        );
+
+        primaryNav.querySelectorAll("a[href^='#']").forEach(
+            enlace => {
+                if (enlace.getAttribute("href") === `#${vistaSeleccionada.id}`) {
+                    enlace.setAttribute("aria-current", "page");
+                } else {
+                    enlace.removeAttribute("aria-current");
+                }
+            }
+        );
+
+        if (
+            actualizarHistorial &&
+            window.location.hash !== `#${vistaSeleccionada.id}`
+        ) {
+            window.history.pushState(
+                null,
+                "",
+                `#${vistaSeleccionada.id}`
+            );
+        }
+
+        window.scrollTo(0, 0);
+
+    }
+
+    document.addEventListener(
+        "click",
+        event => {
+            const enlace = event.target.closest("a[href^='#']");
+
+            if (!enlace) {
+                return;
+            }
+
+            const vistaId =
+                enlace.getAttribute("href").slice(1);
+
+            if (!Array.from(vistas).some(vista => vista.id === vistaId)) {
+                return;
+            }
+
+            event.preventDefault();
+            mostrarVista(vistaId, true);
+        }
+    );
+
+    window.addEventListener(
+        "popstate",
+        () => mostrarVista(window.location.hash.slice(1))
+    );
+
+    mostrarVista(
+        window.location.hash.slice(1) || "inicio"
+    );
+
 }
 
 
@@ -327,6 +451,60 @@ function configurarCategorias() {
 function configurarEventos() {
 
     // -----------------------------------------------------
+    // MENÚ RESPONSIVE
+    // -----------------------------------------------------
+
+    if (mobileMenuButton && primaryNav) {
+
+        mobileMenuButton.addEventListener(
+            "click",
+            () => {
+                const isOpen =
+                    mobileMenuButton.getAttribute("aria-expanded") === "true";
+
+                mobileMenuButton.setAttribute(
+                    "aria-expanded",
+                    String(!isOpen)
+                );
+
+                mobileMenuButton.setAttribute(
+                    "aria-label",
+                    isOpen
+                        ? "Abrir menú de navegación"
+                        : "Cerrar menú de navegación"
+                );
+
+                primaryNav.classList.toggle(
+                    "is-open",
+                    !isOpen
+                );
+            }
+        );
+
+        primaryNav.addEventListener(
+            "click",
+            event => {
+                if (!event.target.closest("a")) {
+                    return;
+                }
+
+                mobileMenuButton.setAttribute(
+                    "aria-expanded",
+                    "false"
+                );
+
+                mobileMenuButton.setAttribute(
+                    "aria-label",
+                    "Abrir menú de navegación"
+                );
+
+                primaryNav.classList.remove("is-open");
+            }
+        );
+
+    }
+
+    // -----------------------------------------------------
     // LOGIN
     // -----------------------------------------------------
 
@@ -423,6 +601,28 @@ function configurarEventos() {
 
     }
 
+    if (quitarImagenButton) {
+
+        quitarImagenButton.addEventListener(
+            "click",
+            quitarImagenSeleccionada
+        );
+
+    }
+
+    // -----------------------------------------------------
+    // BÚSQUEDA EN PANEL ADMIN
+    // -----------------------------------------------------
+
+    if (adminBuscar) {
+
+        adminBuscar.addEventListener(
+            "input",
+            () => renderizarAdminRelojes()
+        );
+
+    }
+
 
     // -----------------------------------------------------
     // BÚSQUEDA
@@ -510,6 +710,24 @@ function configurarEventos() {
 
             if (event.key !== "Escape") {
                 return;
+            }
+
+            if (
+                mobileMenuButton &&
+                primaryNav &&
+                mobileMenuButton.getAttribute("aria-expanded") === "true"
+            ) {
+                mobileMenuButton.setAttribute(
+                    "aria-expanded",
+                    "false"
+                );
+
+                mobileMenuButton.setAttribute(
+                    "aria-label",
+                    "Abrir menú de navegación"
+                );
+
+                primaryNav.classList.remove("is-open");
             }
 
             const modalAbierto =
@@ -688,6 +906,13 @@ function abrirModal(id) {
     modal.classList.remove(
         "hidden"
     );
+
+    const cuerpoScroll =
+        modal.querySelector(".modal-sheet-body");
+
+    if (cuerpoScroll) {
+        cuerpoScroll.scrollTop = 0;
+    }
 
     document.body.classList.add(
         "modal-open"
@@ -1665,6 +1890,20 @@ function renderizarRelojes() {
 
                     </div>
 
+                    <a
+                        class="btn btn-whatsapp reloj-whatsapp"
+                        href="${escapeHTML(
+                            crearEnlaceWhatsApp(
+                                `Hola, me interesa el reloj ${reloj.marca} ${reloj.nombre}. ¿Podrían darme más información?`
+                            )
+                        )}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label="Consultar por WhatsApp sobre ${escapeHTML(reloj.nombre)}"
+                    >
+                        Consultar por WhatsApp
+                    </a>
+
                 </div>
 
             `;
@@ -1804,20 +2043,6 @@ async function mostrarDetalle(id) {
 
                     </div>
 
-                    <a
-                        class="btn btn-whatsapp reloj-whatsapp"
-                        href="${escapeHTML(
-                            crearEnlaceWhatsApp(
-                                `Hola, me interesa el reloj ${reloj.marca} ${reloj.nombre}. ¿Podrían darme más información?`
-                            )
-                        )}"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label="Consultar por WhatsApp sobre ${escapeHTML(reloj.nombre)}"
-                    >
-                        Consultar por WhatsApp
-                    </a>
-
                 </div>
 
             `;
@@ -1838,9 +2063,10 @@ async function mostrarDetalle(id) {
         );
 
 
-        alert(
+        mostrarToast(
             error.message ||
-            "No se pudo cargar el detalle del reloj."
+            "No se pudo cargar el detalle del reloj.",
+            "error"
         );
 
     }
@@ -1858,15 +2084,56 @@ function renderizarAdminRelojes() {
         return;
     }
 
+    const total =
+        Array.isArray(appState.relojes)
+            ? appState.relojes.length
+            : 0;
+
+    const termino =
+        adminBuscar
+            ? adminBuscar.value.trim().toLowerCase()
+            : "";
+
+    const relojesFiltrados =
+        termino
+            ? appState.relojes.filter(reloj => {
+                const texto = [
+                    reloj.nombre,
+                    reloj.marca,
+                    reloj.categoria
+                ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase();
+
+                return texto.includes(termino);
+            })
+            : appState.relojes;
+
+    if (adminTotalCount) {
+        if (termino) {
+            adminTotalCount.textContent =
+                `${relojesFiltrados.length} de ${total} relojes`;
+        } else {
+            adminTotalCount.textContent =
+                total === 1
+                    ? "1 reloj"
+                    : `${total} relojes`;
+        }
+    }
 
     if (
-        !appState.relojes ||
-        appState.relojes.length === 0
+        !relojesFiltrados ||
+        relojesFiltrados.length === 0
     ) {
 
         adminRelojes.innerHTML = `
             <div class="empty-admin">
-                No hay relojes registrados.
+                ${
+                    termino
+                        ? "No hay relojes que coincidan con tu búsqueda."
+                        : "No hay relojes registrados."
+                }
             </div>
         `;
 
@@ -1879,7 +2146,7 @@ function renderizarAdminRelojes() {
         document.createDocumentFragment();
 
 
-    appState.relojes.forEach(
+    relojesFiltrados.forEach(
         reloj => {
 
             const item =
@@ -1914,6 +2181,18 @@ function renderizarAdminRelojes() {
                         </div>
                     `;
 
+            const stock =
+                Number(reloj.stock) || 0;
+
+            const stockTexto =
+                stock > 0
+                    ? `Stock: ${stock}`
+                    : "Agotado";
+
+            const stockClase =
+                stock > 0
+                    ? "admin-stock-badge"
+                    : "admin-stock-badge is-out";
 
             item.innerHTML = `
 
@@ -1932,27 +2211,25 @@ function renderizarAdminRelojes() {
                         )}
                     </strong>
 
+                    <div class="admin-item-meta">
+                        <span>
+                            ${escapeHTML(
+                                reloj.marca
+                            )} · ${escapeHTML(
+                                reloj.categoria
+                            )}
+                        </span>
 
-                    <span>
-                        ${escapeHTML(
-                            reloj.marca
-                        )}
-                    </span>
+                        <span class="admin-item-price">
+                            S/. ${Number(
+                                reloj.precio
+                            ).toFixed(2)}
+                        </span>
 
-
-                    <span>
-                        ${escapeHTML(
-                            reloj.categoria
-                        )}
-                    </span>
-
-
-                    <span>
-                        S/.
-                        ${Number(
-                            reloj.precio
-                        ).toFixed(2)}
-                    </span>
+                        <span class="${stockClase}">
+                            ${stockTexto}
+                        </span>
+                    </div>
 
                 </div>
 
@@ -2062,6 +2339,15 @@ function abrirFormularioNuevoReloj() {
 
     }
 
+    if (imagenArchivoInfo) {
+        imagenArchivoInfo.textContent = "";
+        imagenArchivoInfo.classList.add("hidden");
+    }
+
+    if (quitarImagenButton) {
+        quitarImagenButton.classList.add("hidden");
+    }
+
 
     if (imagenPreview) {
 
@@ -2091,6 +2377,69 @@ function abrirFormularioNuevoReloj() {
 // PREVISUALIZAR IMAGEN
 // =========================================================
 
+function formatearTamanoArchivo(bytes) {
+
+    if (!Number.isFinite(bytes) || bytes <= 0) {
+        return "0 KB";
+    }
+
+    if (bytes >= 1024 * 1024) {
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    }
+
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
+}
+
+
+function limpiarInfoArchivoSeleccionado() {
+
+    if (imagenArchivoInfo) {
+        imagenArchivoInfo.textContent = "";
+        imagenArchivoInfo.classList.add("hidden");
+    }
+
+    if (quitarImagenButton) {
+        quitarImagenButton.classList.add("hidden");
+    }
+
+}
+
+
+function quitarImagenSeleccionada() {
+
+    if (relojImagen) {
+        relojImagen.value = "";
+    }
+
+    limpiarInfoArchivoSeleccionado();
+
+    const relojEditando =
+        appState.editingRelojId
+            ? appState.relojes.find(
+                item => Number(item.id) === Number(appState.editingRelojId)
+            )
+            : null;
+
+    if (relojEditando && relojEditando.imagen) {
+        if (imagenPreview) {
+            imagenPreview.src = relojEditando.imagen;
+        }
+        if (imagenPreviewContainer) {
+            imagenPreviewContainer.classList.remove("hidden");
+        }
+    } else {
+        if (imagenPreview) {
+            imagenPreview.src = "";
+        }
+        if (imagenPreviewContainer) {
+            imagenPreviewContainer.classList.add("hidden");
+        }
+    }
+
+}
+
+
 function previsualizarImagen() {
 
     if (
@@ -2099,17 +2448,7 @@ function previsualizarImagen() {
         !relojImagen.files[0]
     ) {
 
-        if (imagenPreview) {
-            imagenPreview.src = "";
-        }
-
-        if (imagenPreviewContainer) {
-
-            imagenPreviewContainer.classList.add(
-                "hidden"
-            );
-
-        }
+        quitarImagenSeleccionada();
 
         return;
 
@@ -2136,6 +2475,7 @@ function previsualizarImagen() {
         relojImagen.value =
             "";
 
+        limpiarInfoArchivoSeleccionado();
 
         if (imagenPreviewContainer) {
 
@@ -2167,6 +2507,7 @@ function previsualizarImagen() {
         relojImagen.value =
             "";
 
+        limpiarInfoArchivoSeleccionado();
 
         if (imagenPreviewContainer) {
 
@@ -2195,6 +2536,16 @@ function previsualizarImagen() {
         relojFormError.textContent =
             "";
 
+    }
+
+    if (imagenArchivoInfo) {
+        imagenArchivoInfo.textContent =
+            `Archivo seleccionado: ${archivo.name} (${formatearTamanoArchivo(archivo.size)})`;
+        imagenArchivoInfo.classList.remove("hidden");
+    }
+
+    if (quitarImagenButton) {
+        quitarImagenButton.classList.remove("hidden");
     }
 
 
@@ -2301,6 +2652,8 @@ function editarReloj(id) {
 
     relojImagen.value =
         "";
+
+    limpiarInfoArchivoSeleccionado();
 
 
     relojFormTitulo.textContent =
@@ -2631,20 +2984,12 @@ async function guardarReloj(event) {
 
 
         if (!response.ok) {
-    let resultadoError;
-
-    try {
-        resultadoError = await response.json();
-    } catch {
-        resultadoError = null;
-    }
-
-    throw new Error(
-        resultadoError?.error ||
-        resultadoError?.detalle ||
-        `Error del servidor (${response.status})`
-    );
-}
+            throw new Error(
+                resultado?.error ||
+                resultado?.detalle ||
+                `Error del servidor (${response.status})`
+            );
+        }
 
 
         // -------------------------------------------------
@@ -2657,6 +3002,7 @@ async function guardarReloj(event) {
 
         }
 
+        limpiarInfoArchivoSeleccionado();
 
         appState.editingRelojId =
             null;
@@ -2670,10 +3016,11 @@ async function guardarReloj(event) {
         await cargarRelojes();
 
 
-        alert(
+        mostrarToast(
             esEdicion
                 ? "Reloj actualizado correctamente."
-                : "Reloj agregado correctamente."
+                : "Reloj agregado correctamente.",
+            "success"
         );
 
 
@@ -2718,8 +3065,9 @@ async function eliminarReloj(id) {
 
     if (!appState.loggedInUser) {
 
-        alert(
-            "Debes iniciar sesión como administrador."
+        mostrarToast(
+            "Debes iniciar sesión como administrador.",
+            "error"
         );
 
         return;
@@ -2769,8 +3117,9 @@ async function eliminarReloj(id) {
         await cargarRelojes();
 
 
-        alert(
-            "Reloj eliminado correctamente."
+        mostrarToast(
+            "Reloj eliminado correctamente.",
+            "success"
         );
 
 
@@ -2782,12 +3131,54 @@ async function eliminarReloj(id) {
         );
 
 
-        alert(
+        mostrarToast(
             error.message ||
-            "No se pudo eliminar el reloj."
+            "No se pudo eliminar el reloj.",
+            "error"
         );
 
     }
+
+}
+
+
+// =========================================================
+// NOTIFICACIONES TOAST
+// =========================================================
+
+function mostrarToast(mensaje, tipo = "success") {
+
+    if (!toastContainer) {
+        return;
+    }
+
+    const toast =
+        document.createElement("div");
+
+    toast.className =
+        `toast toast-${tipo}`;
+
+    toast.setAttribute(
+        "role",
+        tipo === "error" ? "alert" : "status"
+    );
+
+    toast.textContent =
+        mensaje;
+
+    toastContainer.appendChild(
+        toast
+    );
+
+    setTimeout(() => {
+
+        toast.classList.add("is-leaving");
+
+        setTimeout(() => {
+            toast.remove();
+        }, 220);
+
+    }, 3200);
 
 }
 
@@ -2809,6 +3200,10 @@ function configurarWhatsApp() {
 
     if (whatsappEmptyButton) {
         whatsappEmptyButton.href = enlaceGeneral;
+    }
+
+    if (footerWhatsappLink) {
+        footerWhatsappLink.href = enlaceGeneral;
     }
 
 }
